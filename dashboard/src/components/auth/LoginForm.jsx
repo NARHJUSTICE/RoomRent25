@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../context/useAuth';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
+import { Link } from 'react-router-dom'; // Add this import
 
 const LoginForm = ({ onSwitchToRegister }) => {
   const { login } = useAuth();
@@ -85,6 +86,16 @@ const LoginForm = ({ onSwitchToRegister }) => {
           {errors.password && (
             <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
           )}
+        </div>
+
+        {/* ===== NEW: Forgot Password Link ===== */}
+        <div className="flex items-center justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-sm text-blue-600 hover:text-blue-700 font-medium transition-colors"
+          >
+            Forgot your password?
+          </Link>
         </div>
 
         <button

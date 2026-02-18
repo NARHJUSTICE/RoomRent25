@@ -9,7 +9,8 @@ const authRoutes = require('./routes/auth');
 const propertyRoutes = require('./routes/properties');
 const subscriptionRoutes = require('./routes/subscriptions');
 const uploadRoutes = require('./routes/upload');
-const applicationRoutes = require('./routes/applications'); // ADDED
+const applicationRoutes = require('./routes/applications');
+const adminRoutes = require('./routes/admin'); // ✅ ADD ADMIN ROUTES
 
 dotenv.config();
 
@@ -54,7 +55,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/properties', propertyRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/upload', uploadRoutes);
-app.use('/api/applications', applicationRoutes); // ADD THIS LINE
+app.use('/api/applications', applicationRoutes);
+app.use('/api/admin', adminRoutes); // ✅ ADD ADMIN ROUTES
 
 // MongoDB connection
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/houserenting', {

@@ -25,6 +25,7 @@ const TenantApplications = () => {
   const fetchMyApplications = async () => {
     try {
       setLoading(true);
+      // FIXED: Using full URL to avoid path issues
       const response = await axios.get(`http://localhost:5001/api/applications/my-applications?status=${statusFilter}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -56,7 +57,7 @@ const TenantApplications = () => {
     setWithdrawingId(applicationId);
     try {
       await axios.patch(
-        `/api/applications/${applicationId}/withdraw`,
+        `http://localhost:5001/api/applications/${applicationId}/withdraw`, // FIXED: Added full URL
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );

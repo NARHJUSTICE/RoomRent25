@@ -1,11 +1,64 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { X, MapPin, Bed, Bath, DollarSign, Heart, Phone, Mail, Calendar, Play, Image, Edit, Users, Utensils, Home } from 'lucide-react';
+import { X, MapPin, Bed, Bath, DollarSign, Heart, Phone, Mail, Calendar, Play, Image, Edit, Users, Utensils, Home, AlertCircle, Upload } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import axios from 'axios';
 // React-Leaflet map components
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import toast from 'react-hot-toast';
+
+// ID Proof Required Modal Component
+const IDProofRequiredModal = ({ onClose, onUpload }) => {
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[60]">
+      <div className="bg-white rounded-xl max-w-md w-full p-6">
+        <div className="text-center">
+          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-yellow-100 mb-4">
+            <AlertCircle className="h-8 w-8 text-yellow-600" />
+          </div>
+          
+          <h3 className="text-xl font-bold text-gray-900 mb-2">ID Proof Required</h3>
+          
+          <p className="text-gray-600 mb-6">
+            Before you can apply for properties, you need to upload a valid ID proof document. 
+            This helps us verify your identity and builds trust with landlords.
+          </p>
+
+          <div className="bg-blue-50 rounded-lg p-4 mb-6 text-left">
+            <h4 className="font-medium text-blue-800 mb-2">Accepted Documents:</h4>
+            <ul className="text-sm text-blue-700 space-y-1">
+              <li>• Passport</li>
+              <li>• Driver's License</li>
+              <li>• National ID Card</li>
+              <li>• Student ID (for students)</li>
+              <li>• Government ID (for government workers)</li>
+            </ul>
+          </div>
+
+          <div className="flex space-x-3">
+            <button
+              onClick={onUpload}
+              className="flex-1 bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors font-medium flex items-center justify-center"
+            >
+              <Upload className="w-5 h-5 mr-2" />
+              Upload ID Proof
+            </button>
+            <button
+              onClick={onClose}
+              className="flex-1 bg-gray-200 text-gray-800 py-3 px-4 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+            >
+              Later
+            </button>
+          </div>
+
+          <p className="text-xs text-gray-500 mt-4">
+            Your document will be stored securely and only shared with landlords when you apply for properties.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 // Separate ApplicationForm component to prevent re-renders
 const ApplicationForm = ({ 
@@ -30,7 +83,7 @@ const ApplicationForm = ({
     }).format(price);
   };
 
-  // NEW: Get room availability text
+  // Get room availability text
   const getRoomAvailabilityText = () => {
     const totalRooms = property?.totalRooms || 1;
     const availableRooms = property?.availableRooms || 0;
@@ -62,7 +115,7 @@ const ApplicationForm = ({
             <p className="text-sm text-gray-600">{property?.address?.street}, {property?.address?.city}</p>
             <p className="text-green-600 font-semibold">{formatPrice(property?.rentPrice || 0)}/month</p>
             
-            {/* NEW: Room Availability in Application Form */}
+            {/* Room Availability in Application Form */}
             <div className="mt-2 flex items-center text-sm text-blue-600">
               <Home className="w-4 h-4 mr-1" />
               <span>{getRoomAvailabilityText()}</span>
@@ -210,6 +263,7 @@ const ApplicationForm = ({
 const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButton = false }) => {
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
   const [showApplicationForm, setShowApplicationForm] = useState(false);
+  const [showIDProofModal, setShowIDProofModal] = useState(false);
   const [applicationForm, setApplicationForm] = useState({
     moveInDate: '',
     duration: '',
@@ -222,11 +276,51 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
   const [applicationError, setApplicationError] = useState('');
   const [applicationSuccess, setApplicationSuccess] = useState(false);
   const [hasExistingApplication, setHasExistingApplication] = useState(false);
+  const [hasIDProof, setHasIDProof] = useState(false); // Track ID proof status locally
   
   const videoRef = useRef(null);
-  const { user, token, authAxios } = useAuth();
+  const { user, token, authAxios, updateUser } = useAuth();
 
-  // NEW: Get room availability display info
+  // FIX: Check ID proof status whenever modal opens or user changes
+  useEffect(() => {
+    const checkIDProof = async () => {
+      if (!user || !token) {
+        setHasIDProof(false);
+        return;
+      }
+
+      // First check from context
+      if (user?.idProofDocument) {
+        console.log('✅ [ID CHECK] ID proof found in context');
+        setHasIDProof(true);
+        return;
+      }
+
+      // If not in context, fetch fresh user data
+      try {
+        console.log('🔍 [ID CHECK] Fetching fresh user data...');
+        const response = await authAxios.get('/auth/me');
+        const freshUser = response.data.user;
+        
+        if (freshUser?.idProofDocument) {
+          console.log('✅ [ID CHECK] ID proof found in fresh data');
+          // Update context with the fresh data
+          updateUser(freshUser);
+          setHasIDProof(true);
+        } else {
+          console.log('❌ [ID CHECK] No ID proof found');
+          setHasIDProof(false);
+        }
+      } catch (error) {
+        console.error('❌ [ID CHECK] Error fetching user:', error);
+        setHasIDProof(false);
+      }
+    };
+
+    checkIDProof();
+  }, [user, token, authAxios, updateUser]);
+
+  // Get room availability display info
   const getRoomAvailabilityInfo = () => {
     const totalRooms = property?.totalRooms || 1;
     const availableRooms = property?.availableRooms || 0;
@@ -257,7 +351,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
     }
   };
 
-  // NEW: Get enhanced availability status with room context
+  // Get enhanced availability status with room context
   const getEnhancedAvailabilityStatus = () => {
     const totalRooms = property?.totalRooms || 1;
     const availableRooms = property?.availableRooms || 0;
@@ -283,7 +377,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
     }
   };
 
-  // NEW: Get gender preference display text and color
+  // Get gender preference display text and color
   const getGenderPreferenceInfo = () => {
     switch (property?.genderPreference) {
       case 'male':
@@ -297,7 +391,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
     }
   };
 
-  // NEW: Get vegetarian preference display text and color
+  // Get vegetarian preference display text and color
   const getVegetarianPreferenceInfo = () => {
     switch (property?.vegetarianPreference) {
       case 'vegetarian':
@@ -310,7 +404,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
     }
   };
 
-  // NEW: Check if user has existing application for this property
+  // Check if user has existing application for this property
   const checkExistingApplication = useCallback(async () => {
     if (!user || !property?._id || !token) return;
 
@@ -358,6 +452,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
   // ADD DEBUG EFFECT
   useEffect(() => {
     console.log('🔍 [FRONTEND DEBUG] PropertyModal opened with property:', property);
+    console.log('🔍 [ID PROOF DEBUG] User has ID proof?', hasIDProof);
     if (property) {
       console.log('🔍 [FRONTEND DEBUG] Property room info:', {
         totalRooms: property.totalRooms,
@@ -365,7 +460,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
         occupiedRooms: property.occupiedRooms
       });
     }
-  }, [property]);
+  }, [property, hasIDProof]);
 
   // Reset video when media index changes
   useEffect(() => {
@@ -417,12 +512,12 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
     return allMedia;
   };
 
-  // ADD THIS FUNCTION - Check if current user is the property owner
+  // Check if current user is the property owner
   const isPropertyOwner = () => {
     return user && property && user._id === property.owner?._id;
   };
 
-  // NEW: Application form handlers - FIXED with useCallback
+  // Application form handlers
   const handleApplicationInputChange = useCallback((e) => {
     const { name, value, type, checked } = e.target;
     
@@ -456,7 +551,37 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
     return true;
   };
 
-  // FIXED: submitApplication function with proper error handling
+  // FIXED: Handle Apply Button Click with ID Proof Check
+  const handleApplyButtonClick = () => {
+    console.log('🔍 [APPLY BUTTON] hasIDProof:', hasIDProof);
+    
+    // First check if user has ID proof
+    if (!hasIDProof) {
+      console.log('🔍 [ID CHECK] User has no ID proof, showing prompt');
+      setShowIDProofModal(true);
+      return;
+    }
+
+    // Then check for existing application
+    if (hasExistingApplication) {
+      toast.error('You have already applied for this property');
+      return;
+    }
+
+    // If all checks pass, show application form
+    setShowApplicationForm(true);
+  };
+
+  // FIXED: Handle Upload ID Proof button click
+  const handleUploadIDProof = () => {
+    setShowIDProofModal(false);
+    // Close property modal
+    onClose();
+    // Navigate to dashboard where ID upload is available
+    window.location.href = '/dashboard?tab=profile';
+  };
+
+  // Submit application function
   const submitApplication = async () => {
     if (!validateApplicationForm()) return;
 
@@ -477,17 +602,14 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
       };
 
       console.log('🔄 [API DEBUG] Submitting application data:', applicationData);
-      console.log('🔄 [API DEBUG] Using token:', token ? 'Token present' : 'No token');
 
-      // FIXED: Use authAxios instead of axios with manual headers
       const response = await authAxios.post('/applications', applicationData);
 
       console.log('✅ [API SUCCESS] Application submitted:', response.data);
 
       setApplicationSuccess(true);
-      setHasExistingApplication(true); // Update state to reflect new application
+      setHasExistingApplication(true);
       
-      // Show success toast
       toast.success('Application submitted successfully!');
       
       setTimeout(() => {
@@ -498,13 +620,11 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
     } catch (err) {
       console.error('❌ [SUBMISSION ERROR]', err);
       
-      // IMPROVED ERROR HANDLING
       const errorMessage = err.response?.data?.message || 'Failed to submit application. Please try again.';
       
-      // Show toast for duplicate application
       if (err.response?.status === 400 && errorMessage.includes('already applied')) {
         toast.error('You have already applied for this property');
-        setHasExistingApplication(true); // Update state
+        setHasExistingApplication(true);
       } else {
         toast.error(errorMessage);
       }
@@ -515,15 +635,6 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
     }
   };
 
-  // NEW: Handle application form opening with existing application check
-  const handleApplyButtonClick = () => {
-    if (hasExistingApplication) {
-      toast.error('You have already applied for this property');
-      return;
-    }
-    setShowApplicationForm(true);
-  };
-
   const allMedia = getAllMedia();
   const hasMedia = allMedia.length > 0;
   const currentMedia = hasMedia ? allMedia[currentMediaIndex] : null;
@@ -532,11 +643,11 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
   const imageCount = allMedia.filter(media => media.type === 'image').length;
   const videoCount = allMedia.filter(media => media.type === 'video').length;
 
-  // NEW: Get preference info
+  // Get preference info
   const genderInfo = getGenderPreferenceInfo();
   const vegetarianInfo = getVegetarianPreferenceInfo();
   
-  // NEW: Get room availability info
+  // Get room availability info
   const roomInfo = getRoomAvailabilityInfo();
   const availabilityStatus = getEnhancedAvailabilityStatus();
 
@@ -563,9 +674,6 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
             console.error('❌ [IMAGE ERROR] Failed to load image:', e.target.src);
             e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iI2YzZjNmMyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBkeT0iMC4zNWVtIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzk5OSI+Tm8gSW1hZ2U8L3RleHQ+PC9zdmc+';
           }}
-          onLoad={(e) => {
-            console.log('✅ [IMAGE SUCCESS] Image loaded successfully:', e.target.src);
-          }}
         />
       );
     } else if (currentMedia.type === 'video') {
@@ -577,11 +685,8 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
           onError={(e) => {
             console.error('❌ [VIDEO ERROR] Failed to load video:', e.target.src);
           }}
-          onLoadedData={handleVideoPlay} // Auto-play when video is loaded
-          onLoadStart={(e) => {
-            console.log('✅ [VIDEO SUCCESS] Video loading:', e.target.src);
-          }}
-          preload="auto" // Preload video for better performance
+          onLoadedData={handleVideoPlay}
+          preload="auto"
         >
           <source src={getMediaUrl(currentMedia.src)} type="video/mp4" />
           <source src={getMediaUrl(currentMedia.src)} type="video/quicktime" />
@@ -706,19 +811,14 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
                   </div>
                 )}
 
-                {/* Map - React Leaflet (defensive, supports different coordinate shapes) */}
+                {/* Map - React Leaflet */}
                 <div className="mt-4 h-40 bg-gray-100 rounded-lg overflow-hidden">
                   {(() => {
-                    // Try common coordinate shapes used in the app
-                    // property.location?.coordinates = [lon, lat]
-                    // property.latitude / property.longitude
-                    // property.lat / property.lon
                     const coordsFromLocation = property?.location?.coordinates;
                     let lat = NaN;
                     let lon = NaN;
 
                     if (Array.isArray(coordsFromLocation) && coordsFromLocation.length >= 2) {
-                      // stored as [lon, lat] on server
                       lon = parseFloat(coordsFromLocation[0]);
                       lat = parseFloat(coordsFromLocation[1]);
                     } else if (property?.latitude && property?.longitude) {
@@ -774,6 +874,30 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
 
               {/* Right Column - Details */}
               <div className="space-y-6">
+                {/* ID Proof Warning Banner - Only show if no ID proof */}
+                {!hasIDProof && !isPropertyOwner() && (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                    <div className="flex items-start">
+                      <AlertCircle className="h-5 w-5 text-yellow-600 mt-0.5 mr-3" />
+                      <div>
+                        <h3 className="text-sm font-medium text-yellow-800">ID Proof Required</h3>
+                        <p className="text-sm text-yellow-700 mt-1">
+                          You need to upload your ID proof before applying for properties.
+                        </p>
+                        <button
+                          onClick={() => {
+                            onClose();
+                            window.location.href = '/dashboard?tab=profile';
+                          }}
+                          className="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium"
+                        >
+                          Upload ID Proof Now →
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Price and Basic Info */}
                 <div>
                   <div className="flex items-center justify-between mb-4">
@@ -781,12 +905,10 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
                       <DollarSign className="w-6 h-6" />
                       <span>{formatPrice(property?.rentPrice || 0)}/month</span>
                     </div>
-                    {/* UPDATED: Enhanced availability badge with room context */}
                     <div className="flex flex-col items-end space-y-2">
                       <span className={`px-3 py-1 rounded-full text-sm font-medium ${availabilityStatus.color}`}>
                         {availabilityStatus.text}
                       </span>
-                      {/* NEW: Room availability badge */}
                       {(property?.totalRooms || 1) > 1 && (
                         <span className={`px-3 py-1 rounded-full text-sm font-medium ${roomInfo.badgeColor} flex items-center`}>
                           <Home className="w-3 h-3 mr-1" />
@@ -811,7 +933,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
                     </div>
                   </div>
 
-                  {/* NEW: Room occupancy progress bar for multi-room properties */}
+                  {/* Room occupancy progress bar for multi-room properties */}
                   {(property?.totalRooms || 1) > 1 && (
                     <div className="mt-3">
                       <div className="flex justify-between text-sm text-gray-600 mb-1">
@@ -828,7 +950,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
                   )}
                 </div>
 
-                {/* NEW: Gender and Vegetarian Preferences */}
+                {/* Gender and Vegetarian Preferences */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Gender Preference */}
                   <div className={`p-3 rounded-lg border ${genderInfo.color} flex items-center`}>
@@ -849,7 +971,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
                   </div>
                 </div>
 
-                {/* NEW: Vegetarian Exceptions */}
+                {/* Vegetarian Exceptions */}
                 {property?.vegetarianPreference === 'non-vegetarian-exceptions' && property?.vegetarianExceptions && (
                   <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
                     <h3 className="text-lg font-semibold text-orange-800 mb-2 flex items-center">
@@ -896,7 +1018,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
                   </div>
                 )}
 
-                {/* Owner Information - ALWAYS SHOW THIS */}
+                {/* Owner Information */}
                 {property?.owner && (
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">Contact Owner</h3>
@@ -916,7 +1038,7 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
                   </div>
                 )}
 
-                {/* NEW: Existing Application Warning */}
+                {/* Existing Application Warning */}
                 {hasExistingApplication && (
                   <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                     <div className="flex items-center">
@@ -931,7 +1053,6 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
                         </h3>
                         <div className="mt-2 text-sm text-yellow-700">
                           <p>You have already applied for this property. The landlord will review your application.</p>
-                          {/* NEW: Re-application context for multi-room properties */}
                           {(property?.totalRooms || 1) > 1 && (property?.availableRooms || 0) > 0 && (
                             <p className="mt-1 text-yellow-600">
                               <strong>Note:</strong> This is a multi-room property. If your application is rejected but rooms remain available, you can apply again.
@@ -996,6 +1117,14 @@ const PropertyModal = ({ property, onClose, onShowInterest, onEdit, showEditButt
           </div>
         </div>
       </div>
+
+      {/* ID Proof Required Modal */}
+      {showIDProofModal && (
+        <IDProofRequiredModal
+          onClose={() => setShowIDProofModal(false)}
+          onUpload={handleUploadIDProof}
+        />
+      )}
 
       {/* Application Form Modal */}
       {showApplicationForm && (

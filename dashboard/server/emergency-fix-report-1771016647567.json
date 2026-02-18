@@ -1,0 +1,22 @@
+{
+  "timestamp": "2026-02-13T21:04:05.709Z",
+  "totalProcessed": 2,
+  "successful": 2,
+  "failed": 0,
+  "details": [
+    {
+      "email": "justicenarh9@gmail.com",
+      "status": "success",
+      "userId": "697f8446776a446b1a9f99a7",
+      "oldHashPrefix": "$2a$12$JqbozG/UntQwM",
+      "newHashPrefix": "$2a$12$OW5miQzn7jJar"
+    },
+    {
+      "email": "gyabengmonica31@gmail.com",
+      "status": "success",
+      "userId": "697f86a31e30770ef1e5fb25",
+      "oldHashPrefix": "$2a$12$s8Q9uYVbe2Nu/",
+      "newHashPrefix": "$2a$12$SvFIv25AVGtuw"
+    }
+  ]
+}

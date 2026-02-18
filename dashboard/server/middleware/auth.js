@@ -67,10 +67,7 @@ const authenticateToken = async (req, res, next) => {
 };
 
 const requireSubscription = (req, res, next) => {
-  // Block users who haven't verified their email — platform access requires a verified email
-  if (req.user && !req.user.emailVerified) {
-    return res.status(403).json({ message: 'Email address must be verified to access this feature', emailVerified: false });
-  }
+  // Email verification requirement is disabled — do not block based on `emailVerified`.
   // If user doesn't have an active flag, deny
   if (req.user.subscriptionStatus !== 'active') {
     return res.status(403).json({ 
@@ -109,10 +106,8 @@ const requireRole = (roles) => {
 };
 
 const requireEmailVerified = (req, res, next) => {
-  if (!req.user || !req.user.emailVerified) {
-    return res.status(403).json({ message: 'Email address must be verified to access this resource', emailVerified: false });
-  }
-  next();
+  // Email verification is disabled; allow access.
+  return next();
 };
 
 module.exports = {

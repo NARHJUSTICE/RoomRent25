@@ -517,25 +517,18 @@ router.get('/my-applications', [
   requireRole(['student', 'government_worker', 'family'])
 ], async (req, res) => {
   try {
-    const { status } = req.query;
+    const { status = 'all' } = req.query; // FIXED: Default to 'all' if not provided
 
     console.log('🔄 [MY-APPLICATIONS DEBUG] User ID:', req.user._id);
     console.log('🔄 [MY-APPLICATIONS DEBUG] Status filter:', status);
 
+    // FIXED: Handle 'all' status correctly
     let query = { applicant: req.user._id };
     if (status && status !== 'all') {
       query.status = status;
     }
 
     console.log('🔄 [MY-APPLICATIONS DEBUG] MongoDB query:', JSON.stringify(query));
-
-    // Find applications without population first
-    const rawApplications = await Application.find(query).sort({ appliedAt: -1 });
-    console.log('🔄 [MY-APPLICATIONS DEBUG] Raw applications found (before populate):', rawApplications.length);
-    
-    if (rawApplications.length > 0) {
-      console.log('🔄 [MY-APPLICATIONS DEBUG] First raw application:', JSON.stringify(rawApplications[0], null, 2));
-    }
 
     // Now populate and get full data
     const applications = await Application.find(query)
@@ -595,13 +588,12 @@ router.get('/my-applications', [
     });
 
     console.log('🔄 [MY-APPLICATIONS DEBUG] Final transformed applications:', transformedApplications.length);
-    console.log('🔄 [MY-APPLICATIONS DEBUG] Response being sent:', JSON.stringify(transformedApplications, null, 2));
 
     res.json(transformedApplications);
 
   } catch (error) {
     console.error('❌ [MY-APPLICATIONS ERROR] Tenant applications fetch error:', error);
-    res.json([]);
+    res.status(500).json({ message: 'Error fetching applications' });
   }
 });
 
@@ -688,52 +680,6 @@ router.get('/:propertyId/can-apply', [
   }
 });
 
-// Add this temporary debug route to your applications.js file (before module.exports)
-router.get('/debug/all-applications', async (req, res) => {
-  try {
-    console.log('🔍 [DEBUG] Fetching ALL applications from database...');
-    
-    const allApplications = await Application.find({})
-      .populate('applicant', 'name email')
-      .populate('property', 'title owner totalRooms availableRooms')
-      .populate('propertyId', 'title owner totalRooms availableRooms')
-      .populate('landlordId', 'name email');
-
-    console.log('📋 [DEBUG] ALL APPLICATIONS IN DATABASE:');
-    allApplications.forEach((app, index) => {
-      console.log(`--- Application ${index + 1} ---`);
-      console.log(`ID: ${app._id}`);
-      console.log(`Status: ${app.status}`);
-      console.log(`Applicant: ${app.applicant?.name} (${app.applicant?._id})`);
-      console.log(`Property (old field): ${app.property?.title} (${app.property?._id}) - Rooms: ${app.property?.availableRooms}/${app.property?.totalRooms}`);
-      console.log(`PropertyId (new field): ${app.propertyId?.title} (${app.propertyId?._id}) - Rooms: ${app.propertyId?.availableRooms}/${app.propertyId?.totalRooms}`);
-      console.log(`LandlordId: ${app.landlordId?.name} (${app.landlordId?._id})`);
-      console.log(`Property Title from app: ${app.propertyTitle}`);
-      console.log('-------------------');
-    });
-
-    // Also check the specific landlord's properties
-    const landlordId = '68b8082b0df082f6e5d59508'; // From your logs
-    const landlordProperties = await Property.find({ owner: landlordId });
-    console.log('🏠 [DEBUG] LANDLORD PROPERTIES:');
-    landlordProperties.forEach(prop => {
-      console.log(`Property: ${prop.title} (${prop._id}) - Owner: ${prop.owner} - Rooms: ${prop.availableRooms}/${prop.totalRooms} - Status: ${prop.availability}`);
-    });
-
-    res.json({
-      totalApplications: allApplications.length,
-      applications: allApplications,
-      landlordProperties: landlordProperties
-    });
-
-  } catch (error) {
-    console.error('❌ [DEBUG ERROR]', error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-module.exports = router;
-
 // Secure route to download applicant's ID proof (landlord-only, must own property)
 router.get('/:applicationId/id-proof/download', [
   authenticateToken,
@@ -806,3 +752,50 @@ router.get('/:applicationId/id-proof/download', [
     res.status(500).json({ message: 'Error downloading ID proof' });
   }
 });
+
+// Add this temporary debug route to your applications.js file (before module.exports)
+router.get('/debug/all-applications', async (req, res) => {
+  try {
+    console.log('🔍 [DEBUG] Fetching ALL applications from database...');
+    
+    const allApplications = await Application.find({})
+      .populate('applicant', 'name email')
+      .populate('property', 'title owner totalRooms availableRooms')
+      .populate('propertyId', 'title owner totalRooms availableRooms')
+      .populate('landlordId', 'name email');
+
+    console.log('📋 [DEBUG] ALL APPLICATIONS IN DATABASE:');
+    allApplications.forEach((app, index) => {
+      console.log(`--- Application ${index + 1} ---`);
+      console.log(`ID: ${app._id}`);
+      console.log(`Status: ${app.status}`);
+      console.log(`Applicant: ${app.applicant?.name} (${app.applicant?._id})`);
+      console.log(`Property (old field): ${app.property?.title} (${app.property?._id}) - Rooms: ${app.property?.availableRooms}/${app.property?.totalRooms}`);
+      console.log(`PropertyId (new field): ${app.propertyId?.title} (${app.propertyId?._id}) - Rooms: ${app.propertyId?.availableRooms}/${app.propertyId?.totalRooms}`);
+      console.log(`LandlordId: ${app.landlordId?.name} (${app.landlordId?._id})`);
+      console.log(`Property Title from app: ${app.propertyTitle}`);
+      console.log('-------------------');
+    });
+
+    // Also check the specific landlord's properties
+    const landlordId = '68b8082b0df082f6e5d59508'; // From your logs
+    const landlordProperties = await Property.find({ owner: landlordId });
+    console.log('🏠 [DEBUG] LANDLORD PROPERTIES:');
+    landlordProperties.forEach(prop => {
+      console.log(`Property: ${prop.title} (${prop._id}) - Owner: ${prop.owner} - Rooms: ${prop.availableRooms}/${prop.totalRooms} - Status: ${prop.availability}`);
+    });
+
+    res.json({
+      totalApplications: allApplications.length,
+      applications: allApplications,
+      landlordProperties: landlordProperties
+    });
+
+  } catch (error) {
+    console.error('❌ [DEBUG ERROR]', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Remove the duplicate module.exports line that was here before
+module.exports = router;
